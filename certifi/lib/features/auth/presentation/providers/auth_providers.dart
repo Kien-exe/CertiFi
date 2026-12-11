@@ -1,59 +1,46 @@
 // lib/features/auth/presentation/providers/auth_providers.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/repositories/firebase_auth_repository.dart';
+import '../../../../core/providers/repository_providers.dart';
+import '../../../certificates/presentation/providers/certificate_providers.dart';
+import '../../../students/presentation/providers/student_providers.dart';
+import '../../../users/presentation/providers/user_providers.dart';
 import '../../domain/entities/auth_session.dart';
-import '../../domain/repositories/auth_repository.dart';
 
-/// Inject AuthRepository — UI không phụ thuộc trực tiếp FirebaseAuth
-final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return FirebaseAuthRepository(
-    FirebaseAuth.instance,
-    FirebaseFirestore.instance,
-  );
-});
-
-/// Trạng thái đăng nhập hiện tại (null = chưa đăng nhập)
-final currentUserProvider = StreamProvider<AuthSession?>((ref) {
+/// Stream realtime trạng thái phiên hiện tại (tự động phản hồi khi đổi role / bị khóa)
+final authSessionStreamProvider = StreamProvider<AuthSession?>((ref) {
   return ref.watch(authRepositoryProvider).watchAuthState();
 });
 
-/// Trạng thái xử lý nút Login (chống double-submit, hiển thị skeleton)
-final isLoggingInProvider = StateProvider<bool>((ref) => false);
+/// Controller xử lý hành động đăng nhập / đăng xuất / thử lại
+final authControllerProvider = AsyncNotifierProvider<AuthController, void>(
+  AuthController.new,
+);
 
-final authNotifierProvider =
-    AsyncNotifierProvider<AuthNotifier, AuthSession?>(AuthNotifier.new);
-
-class AuthNotifier extends AsyncNotifier<AuthSession?> {
+class AuthController extends AsyncNotifier<void> {
   @override
-  Future<AuthSession?> build() async {
-    return ref.watch(authRepositoryProvider).getCurrentSession();
-  }
+  void build() {}
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> signIn({required String email, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      return ref.read(authRepositoryProvider).signInWithEmail(
-            email: email,
-            password: password,
-          );
+      await ref
+          .read(authRepositoryProvider)
+          .signInWithEmail(email: email, password: password);
     });
     return !state.hasError;
   }
 
-  Future<void> logout() async {
-    await ref.read(authRepositoryProvider).signOut();
-    state = const AsyncData(null);
-  }
+  Future<void> signOut() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(authRepositoryProvider).signOut(),
+    );
 
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) async {
-    await ref.read(authRepositoryProvider).changePassword(
-          currentPassword: currentPassword,
-          newPassword: newPassword,
-        );
+    // Dọn selection/filter của phiên cũ: tài khoản đăng nhập tiếp theo
+    // (kể cả đổi role Admin -> Employee) không được thấy dữ liệu chọn trước đó.
+    ref.invalidate(selectedStudentIdsProvider);
+    ref.invalidate(studentFilterProvider);
+    ref.invalidate(selectedUserIdsProvider);
+    ref.invalidate(selectedCertificateIdsProvider);
   }
 }

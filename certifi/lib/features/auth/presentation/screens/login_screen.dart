@@ -1,18 +1,21 @@
 // lib/features/auth/presentation/screens/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import '../../../../core/errors/app_failure.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/app_skeleton.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_toast.dart';
-import '../../../../core/widgets/scale_button.dart';
+import '../../../../core/widgets/loading_overlay.dart';
 import '../../../../core/widgets/shake_widget.dart';
 import '../providers/auth_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final VoidCallback onLoginSuccess;
+
+  const LoginScreen({super.key, required this.onLoginSuccess});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -21,11 +24,13 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
-  final _shakeCtrl = ShakeController();
-  bool _obscurePassword = true;
+  final _emailShake = ShakeController();
+  final _passwordShake = ShakeController();
 
-  static final _emailRegex =
-      RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
+  String? _emailError;
+  String? _passwordError;
+
+  static final _emailRegex = RegExp(r'^[\w\.\-]+@([\w\-]+\.)+[a-zA-Z]{2,}$');
 
   @override
   void dispose() {
@@ -34,155 +39,161 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  bool _validateForm() {
+    String? emailErr;
+    String? passErr;
+
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
 
-    // Validation: sai định dạng -> rung 150ms + Toast lỗi
-    if (!_emailRegex.hasMatch(email) || password.length < 6) {
-      _shakeCtrl.shake();
-      AppToast.show(
-        context,
-        message: 'Email hoặc mật khẩu không hợp lệ.',
-        type: ToastType.error,
-      );
-      return;
+    if (email.isEmpty) {
+      emailErr = 'Vui lòng nhập email công vụ.';
+    } else if (!_emailRegex.hasMatch(email)) {
+      emailErr = 'Định dạng email không hợp lệ.';
     }
 
-    ref.read(isLoggingInProvider.notifier).state = true;
-    try {
-      final success = await ref
-          .read(authNotifierProvider.notifier)
-          .login(email, password);
-      if (!mounted) return;
-      if (success) {
-        AppToast.show(context, message: 'Đăng nhập thành công.');
-        context.go('/');
-      } else {
-        _shakeCtrl.shake();
-        AppToast.show(
-          context,
-          message: 'Sai email hoặc mật khẩu.',
-          type: ToastType.error,
+    if (password.isEmpty) {
+      passErr = 'Vui lòng nhập mật khẩu.';
+    } else if (password.length < 6) {
+      passErr = 'Mật khẩu phải có tối thiểu 6 ký tự.';
+    }
+
+    setState(() {
+      _emailError = emailErr;
+      _passwordError = passErr;
+    });
+
+    if (emailErr != null) _emailShake.shake();
+    if (passErr != null) _passwordShake.shake();
+
+    return emailErr == null && passErr == null;
+  }
+
+  Future<void> _handleSubmit() async {
+    FocusScope.of(context).unfocus();
+    if (!_validateForm()) return;
+
+    final success = await ref.read(authControllerProvider.notifier).signIn(
+          email: _emailCtrl.text,
+          password: _passwordCtrl.text,
         );
-      }
-    } finally {
-      if (mounted) {
-        ref.read(isLoggingInProvider.notifier).state = false;
-      }
+
+    if (!mounted) return;
+
+    if (success) {
+      AppToast.show(
+        context,
+        message: 'Đăng nhập thành công.',
+        type: ToastType.success,
+      );
+      widget.onLoginSuccess();
+    } else {
+      final err = ref.read(authControllerProvider).error;
+      final message = err is AppFailure
+          ? err.userMessage
+          : 'Email hoặc mật khẩu không chính xác. Vui lòng thử lại.';
+      _passwordShake.shake();
+      AppToast.show(context, message: message, type: ToastType.error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLoggingIn = ref.watch(isLoggingInProvider);
+    final authState = ref.watch(authControllerProvider);
+    final isSubmitting = authState.isLoading;
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 420),
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppSpacing.xs),
-              border: Border.all(color: AppColors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+      backgroundColor: AppColors.background,
+      body: LoadingOverlay(
+        isLoading: isSubmitting,
+        message: 'Đang xác thực tài khoản...',
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 420),
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppSpacing.xs),
+                  border: Border.all(color: AppColors.border),
                 ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Logo & tiêu đề
-                Center(
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(AppSpacing.sm),
-                    ),
-                    child: const Icon(
-                      Icons.school,
-                      color: AppColors.onPrimary,
-                      size: 30,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'CertiFi',
-                  style: AppTypography.heading,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  'Đăng nhập để quản lý thông tin sinh viên',
-                  style: AppTypography.small,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-
-                // Khi chờ xác thực: Skeleton mờ thay vì Spinner
-                if (isLoggingIn)
-                  const AppSkeletonBox(height: 120)
-                else
-                  ShakeWidget(
-                    controller: _shakeCtrl,
-                    child: Column(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        TextField(
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          style: AppTypography.body,
-                          decoration: const InputDecoration(
-                            labelText: 'Email',
-                            hintText: 'you@university.edu',
-                            prefixIcon: Icon(Icons.mail_outline, size: 18),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(AppSpacing.xs),
                           ),
-                          onSubmitted: (_) => _submit(),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        TextField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscurePassword,
-                          style: AppTypography.body,
-                          decoration: InputDecoration(
-                            labelText: 'Mật khẩu',
-                            prefixIcon:
-                                const Icon(Icons.lock_outline, size: 18),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                size: 18,
-                                color: AppColors.textSecondary,
-                              ),
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                            ),
+                          child: const Icon(
+                            Icons.school,
+                            color: AppColors.onPrimary,
+                            size: 20,
                           ),
-                          onSubmitted: (_) => _submit(),
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        AppScaleButton(
-                          label: 'Đăng nhập',
-                          icon: Icons.login,
-                          onPressed: _submit,
-                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text('CertiFi', style: AppTypography.heading),
                       ],
                     ),
-                  ),
-              ],
+                    const SizedBox(height: AppSpacing.lg),
+                    Text('Đăng nhập hệ thống', style: AppTypography.headingLarge),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      'Sử dụng tài khoản nội bộ được cấp để quản lý hồ sơ sinh viên.',
+                      style: AppTypography.small,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      controller: _emailCtrl,
+                      label: 'Email',
+                      hintText: 'admin@university.edu.vn',
+                      errorText: _emailError,
+                      prefixIcon: Icons.mail_outline,
+                      keyboardType: TextInputType.emailAddress,
+                      enabled: !isSubmitting,
+                      shakeController: _emailShake,
+                      onChanged: (_) {
+                        if (_emailError != null) {
+                          setState(() => _emailError = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      controller: _passwordCtrl,
+                      label: 'Mật khẩu',
+                      hintText: 'Nhập mật khẩu',
+                      errorText: _passwordError,
+                      prefixIcon: Icons.lock_outline,
+                      obscureText: true,
+                      textInputAction: TextInputAction.done,
+                      enabled: !isSubmitting,
+                      shakeController: _passwordShake,
+                      onSubmitted: (_) => _handleSubmit(),
+                      onChanged: (_) {
+                        if (_passwordError != null) {
+                          setState(() => _passwordError = null);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppButton(
+                      label: 'Đăng nhập',
+                      icon: Icons.login,
+                      fullWidth: true,
+                      isLoading: isSubmitting,
+                      onPressed: _handleSubmit,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

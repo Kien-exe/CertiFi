@@ -4,78 +4,94 @@ import '../../../../core/models/bulk_action_result.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../domain/entities/certificate.dart';
 
-final certificateSearchProvider = StateProvider<String>((ref) => '');
-
-/// Lọc theo mã sinh viên (VD: từ màn Student Detail). null = tất cả.
-final certificateStudentCodeProvider = StateProvider<String?>((ref) => null);
-
+/// ID các chứng chỉ đang được tick chọn (dùng chung list tổng + detail).
 final selectedCertificateIdsProvider = StateProvider<Set<String>>((ref) => {});
 
-final certificateListNotifierProvider =
-    AsyncNotifierProvider<CertificateListNotifier, List<Certificate>>(
-  CertificateListNotifier.new,
+/// Từ khóa search trong bảng chứng chỉ của Student Detail.
+final studentCertificateSearchProvider = StateProvider<String>((ref) => '');
+
+/// Stream realtime chứng chỉ của 1 SV (sub-collection Firestore).
+final studentCertificatesStreamProvider =
+    StreamProvider.family<List<Certificate>, String>((ref, studentId) {
+  final repo = ref.watch(certificateRepositoryProvider);
+  final query = ref.watch(studentCertificateSearchProvider);
+  return repo.watchCertificatesByStudent(studentId, searchQuery: query);
+});
+
+/// StateProvider cho bộ lọc màn danh sách chứng chỉ tổng.
+final certificateSearchProvider = StateProvider<String>((ref) => '');
+final certificateStudentCodeProvider = StateProvider<String?>((ref) => null);
+final certificateStatusFilterProvider =
+    StateProvider<CertificateStatus?>((ref) => null);
+
+/// Stream realtime TOÀN BỘ chứng chỉ (collectionGroup) cho màn /certificates.
+final certificateListStreamProvider =
+    StreamProvider<List<Certificate>>((ref) {
+  final repo = ref.watch(certificateRepositoryProvider);
+  return repo.watchAllCertificates(
+    searchQuery: ref.watch(certificateSearchProvider),
+    studentCode: ref.watch(certificateStudentCodeProvider),
+    statusFilter: ref.watch(certificateStatusFilterProvider),
+  );
+});
+
+final certificateActionControllerProvider =
+    AsyncNotifierProvider<CertificateActionController, void>(
+  CertificateActionController.new,
 );
 
-class CertificateListNotifier extends AsyncNotifier<List<Certificate>> {
-  int _requestVersion = 0;
-
+class CertificateActionController extends AsyncNotifier<void> {
   @override
-  Future<List<Certificate>> build() async {
-    final version = ++_requestVersion;
-    final query = ref.watch(certificateSearchProvider);
-    final studentCode = ref.watch(certificateStudentCodeProvider);
-    final repo = ref.watch(certificateRepositoryProvider);
+  void build() {}
 
-    final items = await repo.getCertificates(
-      searchQuery: query,
-      studentCode: studentCode,
-    );
-
-    // Chặn Race Condition: bỏ qua kết quả cũ nếu người dùng vừa đổi bộ lọc
-    if (version != _requestVersion) {
-      return state.valueOrNull ?? items;
-    }
-
-    // Dọn dẹp Ghost Selection
-    final validIds = items.map((e) => e.id).toSet();
-    final currentSelected = ref.read(selectedCertificateIdsProvider);
-    final sanitized = currentSelected.intersection(validIds);
-    if (sanitized.length != currentSelected.length) {
-      Future.microtask(() {
-        ref.read(selectedCertificateIdsProvider.notifier).state = sanitized;
-      });
-    }
-
-    return items;
-  }
-
-  Future<void> refresh() async {
+  Future<Certificate> createCertificate(
+    String studentId,
+    Certificate certificate,
+  ) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final query = ref.read(certificateSearchProvider);
-      final studentCode = ref.read(certificateStudentCodeProvider);
-      return ref.read(certificateRepositoryProvider).getCertificates(
-            searchQuery: query,
-            studentCode: studentCode,
-          );
-    });
+    final result = await AsyncValue.guard(
+      () => ref
+          .read(certificateRepositoryProvider)
+          .createCertificate(studentId, certificate),
+    );
+    state = result;
+    if (result.hasError) throw result.error!;
+    return result.requireValue;
   }
 
-  Future<BulkActionResult> revokeSelected(Set<String> ids) async {
+  Future<Certificate> updateCertificate(
+    String studentId,
+    Certificate certificate,
+  ) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => ref
+          .read(certificateRepositoryProvider)
+          .updateCertificate(studentId, certificate),
+    );
+    state = result;
+    if (result.hasError) throw result.error!;
+    return result.requireValue;
+  }
+
+  /// Xóa chứng chỉ của 1 SV (detail screen) + đồng bộ certificateCount.
+  Future<BulkActionResult> deleteBulk(
+    String studentId,
+    Set<String> ids,
+  ) async {
+    final result = await ref
+        .read(certificateRepositoryProvider)
+        .deleteCertificatesBulk(studentId, ids);
+    ref.read(selectedCertificateIdsProvider.notifier).state = {};
+    return result;
+  }
+
+  /// Thu hồi hàng loạt từ màn danh sách tổng (collectionGroup).
+  Future<BulkActionResult> revokeBulk(Set<String> ids) async {
     final result = await ref
         .read(certificateRepositoryProvider)
         .revokeCertificatesBulk(ids);
     ref.read(selectedCertificateIdsProvider.notifier).state = {};
-    await refresh();
-    return result;
-  }
-
-  Future<BulkActionResult> deleteSelected(Set<String> ids) async {
-    final result = await ref
-        .read(certificateRepositoryProvider)
-        .deleteCertificatesBulk(ids);
-    ref.read(selectedCertificateIdsProvider.notifier).state = {};
-    await refresh();
     return result;
   }
 }

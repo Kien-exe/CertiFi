@@ -11,7 +11,7 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final studentsAsync = ref.watch(studentListNotifierProvider);
+    final studentsAsync = ref.watch(studentListStreamProvider);
 
     return studentsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),

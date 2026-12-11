@@ -1,83 +1,67 @@
 // lib/features/students/presentation/providers/student_providers.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/bulk_action_result.dart';
-import '../../data/repositories/firebase_student_repository.dart';
+import '../../../../core/providers/repository_providers.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/student.dart';
-import '../../domain/repositories/student_repository.dart';
+import '../../domain/entities/student_filter.dart';
 
-/// Inject interface StudentRepository (UI không biết tới FirebaseFirestore)
-final studentRepositoryProvider = Provider<StudentRepository>((ref) {
-  return FirebaseStudentRepository(FirebaseFirestore.instance);
-});
-
-final studentSearchQueryProvider = StateProvider<String>((ref) => '');
-final studentMajorFilterProvider = StateProvider<String?>((ref) => null);
-final studentMinGpaProvider = StateProvider<double?>((ref) => null);
+/// Filter tổng hợp: search (debounce 300ms ở UI) + major/class/GPA/sort.
+/// Mọi thay đổi filter -> stream provider rebuild -> Firestore query mới.
+final studentFilterProvider =
+    StateProvider<StudentFilter>((ref) => const StudentFilter());
 
 final selectedStudentIdsProvider = StateProvider<Set<String>>((ref) => {});
 
-final studentListNotifierProvider =
-    AsyncNotifierProvider<StudentListNotifier, List<Student>>(
-  StudentListNotifier.new,
+/// Chỉ Admin và Manager được phép Thêm / Sửa / Xóa sinh viên.
+/// Role Employee luôn trả về `false` -> ẩn toàn bộ nút CRUD trên UI.
+final canEditStudentsProvider = Provider<bool>((ref) {
+  final session = ref.watch(authSessionStreamProvider).valueOrNull;
+  return session?.canManageStudents ?? false;
+});
+
+/// Stream realtime danh sách Sinh viên (chỉ gọi qua StudentRepository interface)
+final studentListStreamProvider = StreamProvider<List<Student>>((ref) {
+  final repo = ref.watch(studentRepositoryProvider);
+  final filter = ref.watch(studentFilterProvider);
+  return repo.watchStudents(filter);
+});
+
+/// Stream realtime 1 SV cho màn Student Detail (null = doc không tồn tại/đã xóa).
+final studentDetailStreamProvider =
+    StreamProvider.family<Student?, String>((ref, studentId) {
+  return ref.watch(studentRepositoryProvider).watchStudentById(studentId);
+});
+
+final studentActionControllerProvider =
+    AsyncNotifierProvider<StudentActionController, void>(
+  StudentActionController.new,
 );
 
-class StudentListNotifier extends AsyncNotifier<List<Student>> {
+class StudentActionController extends AsyncNotifier<void> {
   @override
-  Future<List<Student>> build() async {
-    final query = ref.watch(studentSearchQueryProvider);
-    final major = ref.watch(studentMajorFilterProvider);
-    final minGpa = ref.watch(studentMinGpaProvider);
-    final repo = ref.watch(studentRepositoryProvider);
-    final items = await repo.getStudents(
-      searchQuery: query,
-      majorFilter: major,
-      minGpa: minGpa,
-    );
+  void build() {}
 
-    // Tự động loại bỏ các ID đã chọn nhưng không còn tồn tại trong danh sách hiện tại
-    final validIds = items.map((e) => e.id).toSet();
-    final currentSelected = ref.read(selectedStudentIdsProvider);
-    final sanitized = currentSelected.intersection(validIds);
-    if (sanitized.length != currentSelected.length) {
-      Future.microtask(() {
-        ref.read(selectedStudentIdsProvider.notifier).state = sanitized;
-      });
-    }
-
-    return items;
-  }
-
-  Future<void> refresh() async {
+  Future<void> createStudent(Student student) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final query = ref.read(studentSearchQueryProvider);
-      final major = ref.read(studentMajorFilterProvider);
-      final minGpa = ref.read(studentMinGpaProvider);
-      return ref.read(studentRepositoryProvider).getStudents(
-            searchQuery: query,
-            majorFilter: major,
-            minGpa: minGpa,
-          );
-    });
+    state = await AsyncValue.guard(
+      () => ref.read(studentRepositoryProvider).createStudent(student),
+    );
+    if (state.hasError) throw state.error!;
   }
 
-  Future<Student> createStudent(Student student) async {
-    final created = await ref.read(studentRepositoryProvider).createStudent(student);
-    await refresh();
-    return created;
+  Future<void> updateStudent(Student student) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref.read(studentRepositoryProvider).updateStudent(student),
+    );
+    if (state.hasError) throw state.error!;
   }
 
-  Future<Student> updateStudent(Student student) async {
-    final updated = await ref.read(studentRepositoryProvider).updateStudent(student);
-    await refresh();
-    return updated;
-  }
-
-  Future<BulkActionResult> deleteSelected(Set<String> ids) async {
-    final result = await ref.read(studentRepositoryProvider).deleteStudentsBulk(ids);
+  Future<BulkActionResult> deleteBulk(Set<String> ids) async {
+    final result =
+        await ref.read(studentRepositoryProvider).deleteStudentsBulk(ids);
     ref.read(selectedStudentIdsProvider.notifier).state = {};
-    await refresh();
     return result;
   }
 }

@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/dod_state_builder.dart';
 import '../../../../core/widgets/scale_button.dart';
 import '../../../../core/widgets/shake_widget.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/certificate.dart';
 import '../providers/certificate_providers.dart';
 
@@ -66,8 +67,8 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
   Future<void> _handleBulkRevoke(Set<String> ids) async {
     try {
       final result = await ref
-          .read(certificateListNotifierProvider.notifier)
-          .revokeSelected(ids);
+          .read(certificateActionControllerProvider.notifier)
+          .revokeBulk(ids);
       if (!mounted) return;
 
       if (result.isFullSuccess) {
@@ -140,9 +141,12 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final certAsync = ref.watch(certificateListNotifierProvider);
+    final certAsync = ref.watch(certificateListStreamProvider);
     final selectedIds = ref.watch(selectedCertificateIdsProvider);
     final studentCodeFilter = ref.watch(certificateStudentCodeProvider);
+    // RBAC: Employee = view-only
+    final session = ref.watch(authSessionStreamProvider).valueOrNull;
+    final canManage = session?.canManageStudents ?? false;
 
     final columns = <AppTableColumn<Certificate>>[
       AppTableColumn<Certificate>(
@@ -203,69 +207,76 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          // Header — Wrap để tự xuống dòng trên mobile (< 600px)
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Danh sách Chứng chỉ',
-                      style: AppTypography.headingLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      studentCodeFilter != null
-                          ? 'Chứng chỉ của sinh viên $studentCodeFilter'
-                          : 'Theo dõi văn bằng, chứng chỉ ngoại ngữ và tin học theo từng mã sinh viên',
-                      style: AppTypography.small,
-                    ),
-                  ],
-                ),
-              ),
-              if (studentCodeFilter != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: AppScaleButton(
-                    label: 'Xem tất cả',
-                    icon: Icons.filter_alt_off_outlined,
-                    isOutlined: true,
-                    onPressed: () {
-                      ref
-                          .read(certificateStudentCodeProvider.notifier)
-                          .state = null;
-                    },
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Danh sách Chứng chỉ',
+                    style: AppTypography.headingLarge,
                   ),
-                ),
-              SizedBox(
-                width: 280,
-                child: ShakeWidget(
-                  controller: _searchShakeCtrl,
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onSubmitted: _submitSearch,
-                    style: AppTypography.body,
-                    decoration: const InputDecoration(
-                      hintText: 'Tìm mã chứng chỉ, mã SV, tên...',
-                      prefixIcon: Icon(
-                        Icons.search,
-                        size: 18,
-                        color: AppColors.textSecondary,
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    studentCodeFilter != null
+                        ? 'Chứng chỉ của sinh viên $studentCodeFilter'
+                        : 'Theo dõi văn bằng, chứng chỉ ngoại ngữ và tin học theo từng mã sinh viên',
+                    style: AppTypography.small,
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (studentCodeFilter != null)
+                    AppScaleButton(
+                      label: 'Xem tất cả',
+                      icon: Icons.filter_alt_off_outlined,
+                      isOutlined: true,
+                      onPressed: () {
+                        ref
+                            .read(certificateStudentCodeProvider.notifier)
+                            .state = null;
+                      },
+                    ),
+                  SizedBox(
+                    width: 280,
+                    child: ShakeWidget(
+                      controller: _searchShakeCtrl,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onSubmitted: _submitSearch,
+                        style: AppTypography.body,
+                        decoration: const InputDecoration(
+                          hintText: 'Tìm mã chứng chỉ, mã SV, tên...',
+                          prefixIcon: Icon(
+                            Icons.search,
+                            size: 18,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppScaleButton(
-                label: 'Thêm chứng chỉ',
-                icon: Icons.add,
-                onPressed: () {
-                  AppToast.show(
-                    context,
-                    message: 'Mở biểu mẫu cấp mới chứng chỉ.',
-                  );
-                },
+                  if (canManage)
+                    AppScaleButton(
+                      label: 'Thêm chứng chỉ',
+                      icon: Icons.add,
+                      onPressed: () {
+                        AppToast.show(
+                          context,
+                          message: 'Mở biểu mẫu cấp mới chứng chỉ.',
+                        );
+                      },
+                    ),
+                ],
               ),
             ],
           ),
@@ -284,15 +295,20 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
               emptyTitle: 'Chưa có chứng chỉ nào được ghi nhận',
               emptySubtitle:
                   'Không có chứng chỉ nào khớp với điều kiện hiện tại. Hãy thêm chứng chỉ mới hoặc đặt lại bộ lọc.',
-              emptyCtaLabel: 'Thêm chứng chỉ mới',
-              onEmptyCtaPressed: () {
-                _searchCtrl.clear();
-                ref.read(certificateSearchProvider.notifier).state = '';
-                ref.read(certificateStudentCodeProvider.notifier).state =
-                    null;
-              },
+              emptyCtaLabel: canManage ? 'Thêm chứng chỉ mới' : 'Tải lại',
+              onEmptyCtaPressed: canManage
+                  ? () {
+                      _searchCtrl.clear();
+                      ref.read(certificateSearchProvider.notifier).state = '';
+                      ref
+                          .read(certificateStudentCodeProvider.notifier)
+                          .state = null;
+                    }
+                  : () {
+                      ref.invalidate(certificateListStreamProvider);
+                    },
               onRetry: () {
-                ref.read(certificateListNotifierProvider.notifier).refresh();
+                ref.invalidate(certificateListStreamProvider);
               },
               dataBuilder: (items) => AppDataTable<Certificate>(
                 items: items,
@@ -303,15 +319,18 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
                   ref.read(selectedCertificateIdsProvider.notifier).state =
                       updated;
                 },
-                bulkActionsBuilder: (ids) => [
-                  AppScaleButton(
-                    label: 'Thu hồi (${ids.length})',
-                    icon: Icons.block_outlined,
-                    isOutlined: true,
-                    isDestructive: true,
-                    onPressed: () => _handleBulkRevoke(ids),
-                  ),
-                ],
+                selectionEnabled: canManage,
+                bulkActionsBuilder: canManage
+                    ? (ids) => [
+                          AppScaleButton(
+                            label: 'Thu hồi (${ids.length})',
+                            icon: Icons.block_outlined,
+                            isOutlined: true,
+                            isDestructive: true,
+                            onPressed: () => _handleBulkRevoke(ids),
+                          ),
+                        ]
+                    : null,
               ),
             ),
           ),

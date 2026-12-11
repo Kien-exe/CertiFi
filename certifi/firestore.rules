@@ -1,13 +1,78 @@
 rules_version = '2';
-
-// CertiFi - Firestore Security Rules
-// Giai đoạn dev: user đã đăng nhập Firebase Auth được toàn quyền.
-// Khi làm phân quyền 3 role (admin/manager/employee) sẽ siết lại
-// theo custom claims hoặc field `role` trong collection users.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isNotLocked() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && myUserDoc().status != 'locked'
+        && myUserDoc().isDeleted != true;
+    }
+
+    function isAdmin() {
+      return isNotLocked() && myUserDoc().role == 'admin';
+    }
+
+    function isManager() {
+      return isNotLocked() && myUserDoc().role == 'manager';
+    }
+
+    function canManageAcademicData() {
+      return isAdmin() || isManager();
+    }
+
+    // 1. COLLECTION USERS
+    match /users/{userId} {
+      // Cho phép đọc hồ sơ bản thân (kể cả lúc mới login để kiểm tra status) hoặc Admin đọc tất cả
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      // Chỉ Admin tạo/xóa tài khoản mới (hỗ trợ Secondary Firebase App)
+      allow create, delete: if isAdmin();
+
+      // Admin sửa mọi trường; bản thân user (kể cả Employee) CHỈ được cập nhật
+      // `avatarUrl` + `updatedAt` (đổi ảnh đại diện) hoặc `lastLoginAt` (khi đăng nhập)
+      allow update: if isAdmin() || (
+        isNotLocked()
+        && request.auth.uid == userId
+        && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avatarUrl', 'updatedAt'])
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
+        )
+      );
+
+      // Sub-collection lịch sử đăng nhập
+      match /login_history/{logId} {
+        allow read, delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if isSignedIn() && request.auth.uid == userId;
+        allow update: if false;
+      }
+    }
+
+    // 2. COLLECTION STUDENTS & SUB-COLLECTION CERTIFICATES
+    match /students/{studentId} {
+      // Cả 3 role (không bị khóa) đều được xem danh sách & chi tiết sinh viên
+      allow read: if isNotLocked();
+      // Chỉ Admin và Manager được Thêm / Sửa / Xóa / Import sinh viên (chặn cứng Employee)
+      allow create, update, delete: if canManageAcademicData();
+
+      match /certificates/{certId} {
+        allow read: if isNotLocked();
+        allow create, update, delete: if canManageAcademicData();
+      }
+    }
+
+    // 3. COLLECTION GROUP `certificates` (bắt buộc cho màn `/certificates` global)
+    match /{path=**}/certificates/{certId} {
+      allow read: if isNotLocked();
+      allow create, update, delete: if canManageAcademicData();
     }
   }
 }

@@ -12,6 +12,8 @@ abstract class Certificate with _$Certificate {
     required String id,
     required String certificateCode,
     required String studentCode,
+    // ID doc `students/{studentId}` cha — cần cho thao tác trên collectionGroup
+    @Default('') String studentId,
     required String studentName,
     required String title,
     required String issuer,

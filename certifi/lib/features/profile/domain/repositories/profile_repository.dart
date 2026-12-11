@@ -1,12 +1,16 @@
 // lib/features/profile/domain/repositories/profile_repository.dart
-/// Hợp đồng tầng Domain cho hồ sơ cá nhân.
-abstract class ProfileRepository {
-  /// Cập nhật ảnh đại diện (URL sau khi upload).
-  Future<void> updateAvatarUrl(String url);
+import 'dart:typed_data';
+import '../entities/user_profile.dart';
 
-  /// Đổi mật khẩu — ném Exception nếu mật khẩu cũ sai hoặc quá ngắn.
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
+abstract class ProfileRepository {
+  Stream<UserProfile?> watchMyProfile();
+
+  /// Cho phép TẤT CẢ 3 role (Admin, Manager, Employee) tự cập nhật avatar của chính mình.
+  Future<String> updateMyAvatar({
+    required Uint8List imageBytes,
+    required String mimeType,
+    void Function(double progress)? onProgress,
   });
+
+  Future<void> revokeLoginSessions(Set<String> sessionIds);
 }

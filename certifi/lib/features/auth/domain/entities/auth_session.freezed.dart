@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AuthSession {
 
- String get uid; String get email; String get displayName; UserRole get role; DateTime get signedInAt;
+ String get uid; String get employeeCode; String get email; String get displayName; UserRole get role; UserAccountStatus get status; String get avatarUrl; DateTime get signedInAt;
 /// Create a copy of AuthSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $AuthSessionCopyWith<AuthSession> get copyWith => _$AuthSessionCopyWithImpl<Auth
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthSession&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.role, role) || other.role == role)&&(identical(other.signedInAt, signedInAt) || other.signedInAt == signedInAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthSession&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.employeeCode, employeeCode) || other.employeeCode == employeeCode)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.role, role) || other.role == role)&&(identical(other.status, status) || other.status == status)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.signedInAt, signedInAt) || other.signedInAt == signedInAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,uid,email,displayName,role,signedInAt);
+int get hashCode => Object.hash(runtimeType,uid,employeeCode,email,displayName,role,status,avatarUrl,signedInAt);
 
 @override
 String toString() {
-  return 'AuthSession(uid: $uid, email: $email, displayName: $displayName, role: $role, signedInAt: $signedInAt)';
+  return 'AuthSession(uid: $uid, employeeCode: $employeeCode, email: $email, displayName: $displayName, role: $role, status: $status, avatarUrl: $avatarUrl, signedInAt: $signedInAt)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $AuthSessionCopyWith<$Res>  {
   factory $AuthSessionCopyWith(AuthSession value, $Res Function(AuthSession) _then) = _$AuthSessionCopyWithImpl;
 @useResult
 $Res call({
- String uid, String email, String displayName, UserRole role, DateTime signedInAt
+ String uid, String employeeCode, String email, String displayName, UserRole role, UserAccountStatus status, String avatarUrl, DateTime signedInAt
 });
 
 
@@ -65,13 +65,16 @@ class _$AuthSessionCopyWithImpl<$Res>
 
 /// Create a copy of AuthSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? email = null,Object? displayName = null,Object? role = null,Object? signedInAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? employeeCode = null,Object? email = null,Object? displayName = null,Object? role = null,Object? status = null,Object? avatarUrl = null,Object? signedInAt = null,}) {
   return _then(_self.copyWith(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
+as String,employeeCode: null == employeeCode ? _self.employeeCode : employeeCode // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
-as UserRole,signedInAt: null == signedInAt ? _self.signedInAt : signedInAt // ignore: cast_nullable_to_non_nullable
+as UserRole,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as UserAccountStatus,avatarUrl: null == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
+as String,signedInAt: null == signedInAt ? _self.signedInAt : signedInAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
 }
@@ -157,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uid,  String email,  String displayName,  UserRole role,  DateTime signedInAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uid,  String employeeCode,  String email,  String displayName,  UserRole role,  UserAccountStatus status,  String avatarUrl,  DateTime signedInAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthSession() when $default != null:
-return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedInAt);case _:
+return $default(_that.uid,_that.employeeCode,_that.email,_that.displayName,_that.role,_that.status,_that.avatarUrl,_that.signedInAt);case _:
   return orElse();
 
 }
@@ -178,10 +181,10 @@ return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedI
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uid,  String email,  String displayName,  UserRole role,  DateTime signedInAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uid,  String employeeCode,  String email,  String displayName,  UserRole role,  UserAccountStatus status,  String avatarUrl,  DateTime signedInAt)  $default,) {final _that = this;
 switch (_that) {
 case _AuthSession():
-return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedInAt);case _:
+return $default(_that.uid,_that.employeeCode,_that.email,_that.displayName,_that.role,_that.status,_that.avatarUrl,_that.signedInAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +201,10 @@ return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedI
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uid,  String email,  String displayName,  UserRole role,  DateTime signedInAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uid,  String employeeCode,  String email,  String displayName,  UserRole role,  UserAccountStatus status,  String avatarUrl,  DateTime signedInAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthSession() when $default != null:
-return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedInAt);case _:
+return $default(_that.uid,_that.employeeCode,_that.email,_that.displayName,_that.role,_that.status,_that.avatarUrl,_that.signedInAt);case _:
   return null;
 
 }
@@ -212,14 +215,17 @@ return $default(_that.uid,_that.email,_that.displayName,_that.role,_that.signedI
 /// @nodoc
 @JsonSerializable()
 
-class _AuthSession implements AuthSession {
-  const _AuthSession({required this.uid, required this.email, required this.displayName, required this.role, required this.signedInAt});
+class _AuthSession extends AuthSession {
+  const _AuthSession({required this.uid, required this.employeeCode, required this.email, required this.displayName, required this.role, required this.status, this.avatarUrl = '', required this.signedInAt}): super._();
   factory _AuthSession.fromJson(Map<String, dynamic> json) => _$AuthSessionFromJson(json);
 
 @override final  String uid;
+@override final  String employeeCode;
 @override final  String email;
 @override final  String displayName;
 @override final  UserRole role;
+@override final  UserAccountStatus status;
+@override@JsonKey() final  String avatarUrl;
 @override final  DateTime signedInAt;
 
 /// Create a copy of AuthSession
@@ -235,16 +241,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthSession&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.role, role) || other.role == role)&&(identical(other.signedInAt, signedInAt) || other.signedInAt == signedInAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AuthSession&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.employeeCode, employeeCode) || other.employeeCode == employeeCode)&&(identical(other.email, email) || other.email == email)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.role, role) || other.role == role)&&(identical(other.status, status) || other.status == status)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.signedInAt, signedInAt) || other.signedInAt == signedInAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,uid,email,displayName,role,signedInAt);
+int get hashCode => Object.hash(runtimeType,uid,employeeCode,email,displayName,role,status,avatarUrl,signedInAt);
 
 @override
 String toString() {
-  return 'AuthSession(uid: $uid, email: $email, displayName: $displayName, role: $role, signedInAt: $signedInAt)';
+  return 'AuthSession(uid: $uid, employeeCode: $employeeCode, email: $email, displayName: $displayName, role: $role, status: $status, avatarUrl: $avatarUrl, signedInAt: $signedInAt)';
 }
 
 
@@ -255,7 +261,7 @@ abstract mixin class _$AuthSessionCopyWith<$Res> implements $AuthSessionCopyWith
   factory _$AuthSessionCopyWith(_AuthSession value, $Res Function(_AuthSession) _then) = __$AuthSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String uid, String email, String displayName, UserRole role, DateTime signedInAt
+ String uid, String employeeCode, String email, String displayName, UserRole role, UserAccountStatus status, String avatarUrl, DateTime signedInAt
 });
 
 
@@ -272,13 +278,16 @@ class __$AuthSessionCopyWithImpl<$Res>
 
 /// Create a copy of AuthSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? email = null,Object? displayName = null,Object? role = null,Object? signedInAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? employeeCode = null,Object? email = null,Object? displayName = null,Object? role = null,Object? status = null,Object? avatarUrl = null,Object? signedInAt = null,}) {
   return _then(_AuthSession(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
+as String,employeeCode: null == employeeCode ? _self.employeeCode : employeeCode // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
-as UserRole,signedInAt: null == signedInAt ? _self.signedInAt : signedInAt // ignore: cast_nullable_to_non_nullable
+as UserRole,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as UserAccountStatus,avatarUrl: null == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
+as String,signedInAt: null == signedInAt ? _self.signedInAt : signedInAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
 }

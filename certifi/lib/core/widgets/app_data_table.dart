@@ -37,6 +37,10 @@ class AppDataTable<T> extends StatefulWidget {
   final ValueChanged<T>? onRowTap;
   final List<Widget> Function(Set<String> selectedIds)? bulkActionsBuilder;
 
+  /// false = chế độ chỉ-xem (RBAC read-only): ẩn cột checkbox,
+  /// không hiện bulk action bar. Dùng cho role Employee.
+  final bool selectionEnabled;
+
   const AppDataTable({
     super.key,
     required this.items,
@@ -46,6 +50,7 @@ class AppDataTable<T> extends StatefulWidget {
     required this.onSelectionChanged,
     this.onRowTap,
     this.bulkActionsBuilder,
+    this.selectionEnabled = true,
   });
 
   @override
@@ -94,7 +99,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   }
 
   double get _totalColumnsWidth =>
-      AppSpacing.checkboxColumnWidth +
+      (widget.selectionEnabled ? AppSpacing.checkboxColumnWidth : 0) +
       widget.columns.fold(0.0, (sum, col) => sum + col.width);
 
   bool? get _masterCheckboxState {
@@ -156,12 +161,16 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                   duration: AppDurations.medium,
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeInCubic,
-                  child: widget.selectedIds.isNotEmpty
+                  child: widget.selectionEnabled &&
+                          widget.selectedIds.isNotEmpty
                       ? Container(
                           key: const ValueKey('bulk_bar'),
-                          height: AppSpacing.tableHeaderHeight,
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpacing.tableHeaderHeight,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.md,
+                            vertical: AppSpacing.xs,
                           ),
                           decoration: const BoxDecoration(
                             color: AppColors.primaryContainer,
@@ -169,7 +178,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                               bottom: BorderSide(color: AppColors.border),
                             ),
                           ),
-                          child: Row(
+                          // Wrap thay Row: trên màn hẹp, cụm nút bulk
+                          // tự xuống dòng thay vì RenderFlex overflow.
+                          child: Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 'Đã chọn ',
@@ -190,7 +204,6 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                                   color: AppColors.onPrimaryContainer,
                                 ),
                               ),
-                              const Spacer(),
                               if (widget.bulkActionsBuilder != null)
                                 ...widget.bulkActionsBuilder!(
                                   widget.selectedIds,
@@ -217,16 +230,17 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                     ),
                     child: Row(
                       children: [
-                        SizedBox(
-                          width: AppSpacing.checkboxColumnWidth,
-                          child: Center(
-                            child: Checkbox(
-                              tristate: true,
-                              value: _masterCheckboxState,
-                              onChanged: _toggleSelectAll,
+                        if (widget.selectionEnabled)
+                          SizedBox(
+                            width: AppSpacing.checkboxColumnWidth,
+                            child: Center(
+                              child: Checkbox(
+                                tristate: true,
+                                value: _masterCheckboxState,
+                                onChanged: _toggleSelectAll,
+                              ),
                             ),
                           ),
-                        ),
                         ...widget.columns.map(
                           (col) => Container(
                             width: col.width,
@@ -276,6 +290,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                               item: item,
                               columns: widget.columns,
                               isSelected: isSelected,
+                              selectionEnabled: widget.selectionEnabled,
                               onToggleSelect: () => _toggleRow(id),
                               onRowTap: widget.onRowTap != null
                                   ? () => widget.onRowTap!(item)
@@ -300,6 +315,7 @@ class _DataTableRow<T> extends StatefulWidget {
   final T item;
   final List<AppTableColumn<T>> columns;
   final bool isSelected;
+  final bool selectionEnabled;
   final VoidCallback onToggleSelect;
   final VoidCallback? onRowTap;
 
@@ -307,6 +323,7 @@ class _DataTableRow<T> extends StatefulWidget {
     required this.item,
     required this.columns,
     required this.isSelected,
+    required this.selectionEnabled,
     required this.onToggleSelect,
     this.onRowTap,
   });
@@ -328,23 +345,25 @@ class _DataTableRowState<T> extends State<_DataTableRow<T>> {
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: InkWell(
-        onTap: widget.onRowTap ?? widget.onToggleSelect,
+        onTap: widget.onRowTap ??
+            (widget.selectionEnabled ? widget.onToggleSelect : null),
         child: AnimatedContainer(
           duration: AppDurations.fast,
           height: AppSpacing.tableRowHeight,
           color: bgColor,
           child: Row(
             children: [
-              // 3. BULK ACTIONS CHECKBOX
-              SizedBox(
-                width: AppSpacing.checkboxColumnWidth,
-                child: Center(
-                  child: Checkbox(
-                    value: widget.isSelected,
-                    onChanged: (_) => widget.onToggleSelect(),
+              // 3. BULK ACTIONS CHECKBOX (ẩn khi read-only)
+              if (widget.selectionEnabled)
+                SizedBox(
+                  width: AppSpacing.checkboxColumnWidth,
+                  child: Center(
+                    child: Checkbox(
+                      value: widget.isSelected,
+                      onChanged: (_) => widget.onToggleSelect(),
+                    ),
                   ),
                 ),
-              ),
               // DATA CELLS
               ...widget.columns.map((col) {
                 final textValue = col.valueGetter(widget.item);
