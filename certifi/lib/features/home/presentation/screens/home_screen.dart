@@ -5,7 +5,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_skeleton.dart';
-import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/dod_state_builder.dart';
+import '../../../students/domain/entities/student.dart';
 import '../../../students/presentation/providers/student_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -15,19 +16,18 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final studentsAsync = ref.watch(studentListStreamProvider);
 
-    return studentsAsync.when(
-      // 1. LOADING STATE: Skeleton (Cấm Spinner)
-      loading: () => const _HomeSkeleton(),
-      // 3. ERROR STATE: Thông báo lỗi + nút Thử lại (invalidate stream provider)
-      error: (e, _) => EmptyState(
-        icon: Icons.cloud_off_outlined,
-        title: 'Không thể tải dữ liệu',
-        subtitle: 'Kiểm tra kết nối mạng rồi thử lại.',
-        ctaLabel: 'Thử lại',
-        ctaIcon: Icons.refresh,
-        onCtaPressed: () => ref.invalidate(studentListStreamProvider),
-      ),
-      data: (students) {
+    // Đủ 4 trạng thái DoD qua DoDStateBuilder: Skeleton / Empty+CTA / Error+Thử lại / Happy Path
+    return DoDStateBuilder<List<Student>>(
+      asyncValue: studentsAsync,
+      isEmpty: (students) => students.isEmpty,
+      loadingSkeleton: const _HomeSkeleton(),
+      emptyIcon: Icons.school_outlined,
+      emptyTitle: 'Chưa có dữ liệu sinh viên',
+      emptySubtitle: 'Danh sách sinh viên đang trống. Thêm mới để bắt đầu.',
+      emptyCtaLabel: 'Tải lại',
+      onEmptyCtaPressed: () => ref.invalidate(studentListStreamProvider),
+      onRetry: () => ref.invalidate(studentListStreamProvider),
+      dataBuilder: (students) {
         final avgGpa = students.isEmpty
             ? 0.0
             : students.map((s) => s.gpa).reduce((a, b) => a + b) /
