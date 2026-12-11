@@ -1,5 +1,8 @@
 allprojects {
     repositories {
+        // Mirror Aliyun trước — dl.google.com bị chặn TLS với Java/Gradle trên mạng này
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/central")
         google()
         mavenCentral()
     }

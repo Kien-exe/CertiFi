@@ -10,7 +10,21 @@ pluginManagement {
 
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
+    resolutionStrategy {
+        eachPlugin {
+            // Marker artifact của google-services bị 502 trên mirror Aliyun
+            // -> resolve thẳng module thật (có trên mirror).
+            if (requested.id.id == "com.google.gms.google-services") {
+                useModule("com.google.gms:google-services:${requested.version}")
+            }
+        }
+    }
+
     repositories {
+        // Mirror Aliyun trước — dl.google.com bị chặn TLS với Java/Gradle trên mạng này
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/central")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
         google()
         mavenCentral()
         gradlePluginPortal()
