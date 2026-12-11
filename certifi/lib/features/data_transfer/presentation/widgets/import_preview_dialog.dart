@@ -15,7 +15,7 @@ import '../../../../core/widgets/empty_state.dart';
 import '../../../certificates/domain/entities/certificate.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../domain/entities/import_models.dart';
-import '../providers/data_transfer_providers.dart';
+import '../../../../core/providers/repository_providers.dart';
 
 /// Modal Import 200ms: chọn file .csv/.xlsx -> Preview dòng hợp lệ + báo lỗi
 /// từng dòng -> commit WriteBatch 450 dòng/lô. Đủ 4 trạng thái DoD,

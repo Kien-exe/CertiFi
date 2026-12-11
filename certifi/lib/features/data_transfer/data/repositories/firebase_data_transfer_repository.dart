@@ -160,11 +160,50 @@ class FirebaseDataTransferRepository implements DataTransferRepository {
       final studentRef = _studentsCol.doc(studentId);
       final certsCol = studentRef.collection('certificates');
 
-      for (var i = 0; i < validCertificates.length; i += _batchLimit) {
-        final chunk = validCertificates.sublist(
+      // 1. Check trùng `certificateCode` đã tồn tại trong sub-collection
+      //    (whereIn nhóm 30 do giới hạn Firestore) — tránh import lặp tạo duplicate.
+      final existingCodes = <String>{};
+      final allCodes = validCertificates
+          .map((c) => c.certificateCode.toUpperCase())
+          .toList();
+
+      for (var i = 0; i < allCodes.length; i += 30) {
+        final slice = allCodes.sublist(
           i,
-          i + _batchLimit > validCertificates.length
-              ? validCertificates.length
+          i + 30 > allCodes.length ? allCodes.length : i + 30,
+        );
+        final snap = await certsCol
+            .where('certificateCode', whereIn: slice)
+            .get();
+        for (final doc in snap.docs) {
+          final c = (doc.data()['certificateCode'] as String?) ?? '';
+          if (c.isNotEmpty) existingCodes.add(c.toUpperCase());
+        }
+      }
+
+      final toInsert = <Certificate>[];
+      final skippedIssues = <ImportRowIssue>[];
+      for (var i = 0; i < validCertificates.length; i++) {
+        final c = validCertificates[i];
+        if (existingCodes.contains(c.certificateCode.toUpperCase())) {
+          skippedIssues.add(
+            ImportRowIssue(
+              rowNumber: i + 2,
+              rawIdentifier: c.certificateCode,
+              reason: 'Mã chứng chỉ đã tồn tại trên hệ thống (đã bỏ qua)',
+            ),
+          );
+        } else {
+          toInsert.add(c);
+        }
+      }
+
+      // 2. Ghi theo từng WriteBatch <= 450 dòng
+      for (var i = 0; i < toInsert.length; i += _batchLimit) {
+        final chunk = toInsert.sublist(
+          i,
+          i + _batchLimit > toInsert.length
+              ? toInsert.length
               : i + _batchLimit,
         );
         final batch = _firestore.batch();
@@ -197,8 +236,9 @@ class FirebaseDataTransferRepository implements DataTransferRepository {
       });
 
       return ImportCommitResult(
-        insertedCount: validCertificates.length,
-        skippedCount: 0,
+        insertedCount: toInsert.length,
+        skippedCount: skippedIssues.length,
+        skippedIssues: skippedIssues,
       );
     } on FirebaseException catch (e) {
       throw _mapError(e);

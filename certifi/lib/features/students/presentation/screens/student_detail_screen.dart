@@ -20,7 +20,7 @@ import '../../../certificates/domain/entities/certificate.dart';
 import '../../../certificates/presentation/providers/certificate_providers.dart';
 import '../../../certificates/presentation/widgets/certificate_form_dialog.dart';
 import '../../../data_transfer/domain/entities/import_models.dart';
-import '../../../data_transfer/presentation/providers/data_transfer_providers.dart';
+import '../../../../core/providers/repository_providers.dart';
 import '../../../data_transfer/presentation/widgets/import_preview_dialog.dart';
 import '../../../../core/services/file_export_helper.dart';
 import '../../domain/entities/student.dart';

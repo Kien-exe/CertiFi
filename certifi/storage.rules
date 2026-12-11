@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Storage Rules — giới hạn avatar: chỉ ảnh (jpeg/png/webp), tối đa 2MB,
+// chỉ chủ sở hữu được upload vào thư mục avatars/{uid}/...
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // 1. AVATAR — path chuẩn: avatars/{userId}/{fileName}
+    match /avatars/{userId}/{fileName} {
+      // Mọi user đã đăng nhập đều được đọc avatar (hiển thị danh sách, profile)
+      allow read: if isSignedIn();
+
+      // Chỉ chính chủ ({userId} == uid) được upload avatar của mình:
+      //  - contentType phải là ảnh jpeg/png/webp
+      //  - dung lượng <= 2MB
+      //  - tên file phải có đuôi ảnh hợp lệ
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpe?g|png|webp)')
+        && fileName.matches('.*\\.(jpe?g|png|webp)$');
+
+      // Chỉ chủ sở hữu xóa avatar của mình
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 2. Mặc định TỪ CHỐI mọi path khác (avatars là collection duy nhất được phép)
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

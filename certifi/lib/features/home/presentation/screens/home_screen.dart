@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/app_skeleton.dart';
+import '../../../../core/widgets/empty_state.dart';
 import '../../../students/presentation/providers/student_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -14,8 +16,17 @@ class HomeScreen extends ConsumerWidget {
     final studentsAsync = ref.watch(studentListStreamProvider);
 
     return studentsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Lỗi tải dữ liệu: $e')),
+      // 1. LOADING STATE: Skeleton (Cấm Spinner)
+      loading: () => const _HomeSkeleton(),
+      // 3. ERROR STATE: Thông báo lỗi + nút Thử lại (invalidate stream provider)
+      error: (e, _) => EmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: 'Không thể tải dữ liệu',
+        subtitle: 'Kiểm tra kết nối mạng rồi thử lại.',
+        ctaLabel: 'Thử lại',
+        ctaIcon: Icons.refresh,
+        onCtaPressed: () => ref.invalidate(studentListStreamProvider),
+      ),
       data: (students) {
         final avgGpa = students.isEmpty
             ? 0.0
@@ -122,6 +133,54 @@ class HomeScreen extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Skeleton mô phỏng layout Home: 4 stat cards + bảng mini — Cấm Spinner.
+class _HomeSkeleton extends StatelessWidget {
+  const _HomeSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        const AppSkeletonBox(width: 140, height: 24),
+        const SizedBox(height: AppSpacing.md),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          children: List.generate(
+            4,
+            (_) => Container(
+              width: 240,
+              height: 96,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppSpacing.xs),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSkeletonBox(width: 110, height: 12),
+                  SizedBox(height: AppSpacing.sm),
+                  AppSkeletonBox(width: 70, height: 22),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const AppSkeletonBox(width: 160, height: 12),
+        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(
+          height: 300,
+          child: AppDataTableSkeleton(rowCount: 5, columnCount: 4),
+        ),
+      ],
     );
   }
 }

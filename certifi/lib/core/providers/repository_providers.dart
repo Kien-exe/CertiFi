@@ -6,6 +6,8 @@ import '../../features/auth/data/repositories/firebase_auth_repository.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/certificates/data/repositories/firebase_certificate_repository.dart';
 import '../../features/certificates/domain/repositories/certificate_repository.dart';
+import '../../features/data_transfer/data/repositories/firebase_data_transfer_repository.dart';
+import '../../features/data_transfer/domain/repositories/data_transfer_repository.dart';
 import '../../features/profile/data/repositories/firebase_profile_repository.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
 import '../../features/students/data/repositories/firebase_student_repository.dart';
@@ -52,4 +54,10 @@ final certificateRepositoryProvider = Provider<CertificateRepository>((ref) {
   return FirebaseCertificateRepository(
     firestore: FirebaseFirestore.instance,
   );
+});
+
+/// Import/Export CSV & Excel — presentation chỉ giao tiếp qua interface này,
+/// FirebaseFirestore được inject tại tầng core (không import SDK trong presentation).
+final dataTransferRepositoryProvider = Provider<DataTransferRepository>((ref) {
+  return FirebaseDataTransferRepository(FirebaseFirestore.instance);
 });

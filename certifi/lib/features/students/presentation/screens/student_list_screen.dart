@@ -16,7 +16,7 @@ import '../../../../core/widgets/app_toast.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/dod_state_builder.dart';
 import '../../../data_transfer/domain/entities/import_models.dart';
-import '../../../data_transfer/presentation/providers/data_transfer_providers.dart';
+import '../../../../core/providers/repository_providers.dart';
 import '../../../data_transfer/presentation/widgets/import_preview_dialog.dart';
 import '../../../../core/services/file_export_helper.dart';
 import '../../domain/entities/student.dart';

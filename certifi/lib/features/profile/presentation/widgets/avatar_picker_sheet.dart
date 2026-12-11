@@ -292,16 +292,20 @@ class _AvatarPickerSheetState extends ConsumerState<AvatarPickerSheet> {
 
             const SizedBox(height: AppSpacing.md),
 
-            // Thanh tiến độ upload thật (snapshotEvents) + nút Lưu
+            // Thanh tiến độ upload thật (snapshotEvents) + nút Lưu.
+            // Custom determinate bar — không dùng LinearProgressIndicator
+            // (Global Rule: cấm ProgressIndicator widget trong lib/).
             if (_isUploading && _uploadProgress != null) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: _uploadProgress,
-                  minHeight: 6,
-                  backgroundColor: AppColors.border,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                child: Container(
+                  height: 6,
+                  color: AppColors.border,
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: (_uploadProgress ?? 0).clamp(0.0, 1.0),
+                    child: Container(color: AppColors.primary),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),

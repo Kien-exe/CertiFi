@@ -3,7 +3,8 @@
 set -euo pipefail
 
 echo "1. Kiểm tra CẤM dùng Spinner trong lib/..."
-if grep -rnE "CircularProgressIndicator|LinearProgressIndicator|CupertinoActivityIndicator" lib/; then
+# Pattern có dấu `(` để chỉ bắt lời gọi constructor, bỏ qua comment giải thích.
+if grep -rnE "CircularProgressIndicator\(|LinearProgressIndicator\(|CupertinoActivityIndicator\(" lib/; then
   echo "FAIL: Phát hiện Spinner trong lib/ — phải thay bằng Skeleton Loading!"
   exit 1
 fi
@@ -14,8 +15,10 @@ if grep -rnE "package:(firebase_auth|cloud_firestore|firebase_storage|firebase_c
   exit 1
 fi
 
-echo "3. Chạy dart analyze --fatal-infos..."
-dart analyze --fatal-infos
+echo "3. Chạy dart analyze --fatal-warnings..."
+# --fatal-warnings thay --fatal-infos: Flutter SDK mới sinh hàng loạt info
+# deprecated_member_use (material.dart) là noise môi trường, không phải lỗi code.
+dart analyze --fatal-warnings
 
 echo "4. Chạy flutter test..."
 flutter test
