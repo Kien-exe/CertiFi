@@ -348,12 +348,15 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen> {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // Danh sách Chứng chỉ — realtime stream + CRUD đầy đủ
-        Row(
+        // Danh sách Chứng chỉ — realtime stream + CRUD đầy đủ.
+        // Wrap thay Row: trên màn hẹp (Manager có tới 5 controls) các nút
+        // tự xuống hàng thay vì ép title "CHỨNG CHỈ" còn 1 ký tự/dòng.
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text('CHỨNG CHỈ', style: AppTypography.smallMedium),
-            ),
+            Text('CHỨNG CHỈ', style: AppTypography.smallMedium),
             SizedBox(
               width: 220,
               child: TextField(
@@ -384,7 +387,6 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen> {
               ],
             ),
             if (canEdit) ...[
-              const SizedBox(width: AppSpacing.sm),
               // Nhập chứng chỉ từ CSV/Excel — chỉ Admin/Manager
               AppScaleButton(
                 label: 'Nhập CC',
@@ -395,7 +397,6 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen> {
                   student: student,
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
               AppScaleButton(
                 label: 'Cấp chứng chỉ',
                 icon: Icons.add,
