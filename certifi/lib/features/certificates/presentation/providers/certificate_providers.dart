@@ -2,6 +2,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/models/bulk_action_result.dart';
 import '../../../../core/providers/repository_providers.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../../students/domain/entities/student_filter.dart';
 import '../../domain/entities/certificate.dart';
 
 /// ID các chứng chỉ đang được tick chọn (dùng chung list tổng + detail).
@@ -16,6 +18,14 @@ final studentCertificatesStreamProvider =
   final repo = ref.watch(certificateRepositoryProvider);
   final query = ref.watch(studentCertificateSearchProvider);
   return repo.watchCertificatesByStudent(studentId, searchQuery: query);
+});
+
+/// Stream realtime TOÀN BỘ sinh viên (không áp filter của màn Students)
+/// phục vụ picker "Chọn sinh viên" khi cấp chứng chỉ từ màn /certificates.
+final certificateStudentPickerProvider = StreamProvider<List<Student>>((ref) {
+  return ref
+      .watch(studentRepositoryProvider)
+      .watchStudents(const StudentFilter());
 });
 
 /// StateProvider cho bộ lọc màn danh sách chứng chỉ tổng.

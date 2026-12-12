@@ -14,6 +14,8 @@ import '../../../../core/widgets/shake_widget.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/certificate.dart';
 import '../providers/certificate_providers.dart';
+import '../widgets/certificate_form_dialog.dart';
+import '../widgets/certificate_student_picker_sheet.dart';
 
 /// Màn hình quản lý Chứng chỉ: chỉ giao tiếp với CertificateRepository qua Riverpod.
 /// Đáp ứng 100%: Data Table (Sticky Header, Truncation Tooltip, Bulk Actions),
@@ -93,6 +95,18 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
         type: ToastType.error,
       );
     }
+  }
+
+  /// Luồng "Thêm chứng chỉ" từ màn danh sách tổng: chọn SV -> mở form cấp CC.
+  Future<void> _openCreateFlow() async {
+    final student = await CertificateStudentPickerSheet.show(context);
+    if (student == null || !mounted) return;
+    await CertificateFormDialog.show(
+      context,
+      studentId: student.id,
+      studentCode: student.studentCode,
+      studentName: student.fullName,
+    );
   }
 
   String _formatDate(DateTime? dt) {
@@ -269,12 +283,7 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
                     AppScaleButton(
                       label: 'Thêm chứng chỉ',
                       icon: Icons.add,
-                      onPressed: () {
-                        AppToast.show(
-                          context,
-                          message: 'Mở biểu mẫu cấp mới chứng chỉ.',
-                        );
-                      },
+                      onPressed: _openCreateFlow,
                     ),
                 ],
               ),
@@ -297,13 +306,7 @@ class _CertificateListScreenState extends ConsumerState<CertificateListScreen> {
                   'Không có chứng chỉ nào khớp với điều kiện hiện tại. Hãy thêm chứng chỉ mới hoặc đặt lại bộ lọc.',
               emptyCtaLabel: canManage ? 'Thêm chứng chỉ mới' : 'Tải lại',
               onEmptyCtaPressed: canManage
-                  ? () {
-                      _searchCtrl.clear();
-                      ref.read(certificateSearchProvider.notifier).state = '';
-                      ref
-                          .read(certificateStudentCodeProvider.notifier)
-                          .state = null;
-                    }
+                  ? _openCreateFlow
                   : () {
                       ref.invalidate(certificateListStreamProvider);
                     },
