@@ -39,30 +39,50 @@ class HomeScreen extends ConsumerWidget {
             Text('Tổng quan', style: AppTypography.headingLarge),
             const SizedBox(height: AppSpacing.md),
 
-            // Tầng 1: 4 thẻ chỉ số tổng quan — số liệu JetBrains Mono tabular-nums
-            Wrap(
-              spacing: AppSpacing.md,
-              runSpacing: AppSpacing.md,
+            // Tầng 1: 4 thẻ chỉ số tổng quan — lưới 2 hàng x 2 cột,
+            // số liệu JetBrains Mono tabular-nums
+            Column(
               children: [
-                _StatCard(
-                  title: 'TỔNG SINH VIÊN',
-                  value: '${students.length}',
-                  icon: Icons.school_outlined,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        title: 'TỔNG SINH VIÊN',
+                        value: '${students.length}',
+                        icon: Icons.school_outlined,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: _StatCard(
+                        title: 'GPA TRUNG BÌNH',
+                        value: avgGpa.toStringAsFixed(2),
+                        icon: Icons.workspace_premium_outlined,
+                      ),
+                    ),
+                  ],
                 ),
-                _StatCard(
-                  title: 'GPA TRUNG BÌNH',
-                  value: avgGpa.toStringAsFixed(2),
-                  icon: Icons.workspace_premium_outlined,
-                ),
-                _StatCard(
-                  title: 'CHUYÊN NGÀNH',
-                  value: '${students.map((s) => s.major).toSet().length}',
-                  icon: Icons.category_outlined,
-                ),
-                _StatCard(
-                  title: 'EMAIL HỢP LỆ',
-                  value: '${students.where((s) => s.email.contains('@')).length}',
-                  icon: Icons.mark_email_read_outlined,
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        title: 'CHUYÊN NGÀNH',
+                        value:
+                            '${students.map((s) => s.major).toSet().length}',
+                        icon: Icons.category_outlined,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: _StatCard(
+                        title: 'EMAIL HỢP LỆ',
+                        value:
+                            '${students.where((s) => s.email.contains('@')).length}',
+                        icon: Icons.mark_email_read_outlined,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -148,27 +168,43 @@ class _HomeSkeleton extends StatelessWidget {
       children: [
         const AppSkeletonBox(width: 140, height: 24),
         const SizedBox(height: AppSpacing.md),
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.md,
+        // Lưới skeleton 2 hàng x 2 cột — khớp layout stat cards thật
+        Column(
           children: List.generate(
-            4,
-            (_) => Container(
-              width: 240,
-              height: 96,
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppSpacing.xs),
-                border: Border.all(color: AppColors.border),
+            2,
+            (row) => Padding(
+              padding: EdgeInsets.only(
+                bottom: row == 0 ? AppSpacing.md : 0,
               ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppSkeletonBox(width: 110, height: 12),
-                  SizedBox(height: AppSpacing.sm),
-                  AppSkeletonBox(width: 70, height: 22),
-                ],
+              child: Row(
+                children: List.generate(
+                  2,
+                  (col) => Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: col == 0 ? AppSpacing.md : 0,
+                      ),
+                      child: Container(
+                        height: 96,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.xs),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AppSkeletonBox(width: 110, height: 12),
+                            SizedBox(height: AppSpacing.sm),
+                            AppSkeletonBox(width: 70, height: 22),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -199,7 +235,6 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 240,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
